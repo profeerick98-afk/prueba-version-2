@@ -1,0 +1,32 @@
+name: Build prueba versión 2 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload prueba-version-2.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-version-2-apk
+          path: app/build/outputs/apk/debug/prueba-version-2.apk
