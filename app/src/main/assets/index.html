@@ -13,9 +13,7 @@ video,#calco{position:absolute;pointer-events:none}
 video{inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #lienzo{position:absolute;inset:0;pointer-events:none}
 #calco{left:50%;top:50%;max-width:100%;max-height:100%;opacity:.5;display:none;will-change:transform,opacity}
-#rejilla{position:absolute;inset:0;pointer-events:none;display:none;
- background-image:linear-gradient(var(--azul) 1px,transparent 1px),linear-gradient(90deg,var(--azul) 1px,transparent 1px);
- background-size:25vw 25vw;opacity:.55}
+#rejilla{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 .zona{position:fixed;left:0;right:0;z-index:2}
 #arriba{top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.50);border-radius:20px;padding:2px;overflow-x:auto;scrollbar-width:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14)}
 #arriba::-webkit-scrollbar{display:none}
@@ -40,13 +38,13 @@ input:disabled{opacity:.3}
 #pestana{display:block;margin:0 auto;width:76px;padding:6px;pointer-events:auto}
 #abajo.oculto{background:none;pointer-events:none}
 #abajo.oculto>:not(#pestana){display:none}
+#lentes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:3px 0}#lentes button{min-width:52px;height:40px}
 #flechas{display:flex;justify-content:center;gap:12px;margin:4px 0}
 #flechas button{width:64px;height:46px;padding:7px;border:0;touch-action:none;-webkit-user-select:none;user-select:none}
 #flechas svg{width:100%;height:100%;fill:#fff;pointer-events:none}
 #flechas button:active{filter:brightness(1.25)}
 body.bloq .zona{display:none}
 body.bloq #abrir{display:block}
-#rejilla{width:100%;height:100%;background:none;opacity:1}
 #panel{top:64px;display:none;max-height:45%;overflow:auto;background:#0c1218ee;padding:10px}
 #panel.abierto{display:block}body.bloq #panel{display:none}
 #panel label{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px}
@@ -96,7 +94,8 @@ body.bloq #abrir{display:block}
   <button data-x="0" data-y="-1" style="background:#d92e00" aria-label="Ver abajo"><svg viewBox="0 0 24 24" style="transform:rotate(180deg)"><path d="M12 2 22 13h-6v9H8v-9H2z"/></svg></button>
   <button data-x="-1" data-y="0" style="background:#007ee8" aria-label="Ver a la derecha"><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><path d="M12 2 22 13h-6v9H8v-9H2z"/></svg></button>
  </div>
- <div id="aviso"></div>
+ <div class="fila"><span>Lente</span><div id="lentes"></div><output id="lentesV"></output></div>
+ <div id="aviso" role="status"></div>
 </div>
 
 <div id="panel" class="zona">
@@ -124,20 +123,56 @@ body.bloq #abrir{display:block}
 <script>
 const $=id=>document.getElementById(id);
 const video=$('video'),calco=$('calco'),zoom=$('zoom'),expo=$('expo'),foco=$('foco');
-let stream,track,caps={},manual=false,ocupado=false,pendiente=false,wake;
+let lentes=[],cambiando=false,puntual=false,ultimo="",stream,track,caps={},manual=false,ocupado=false,pendiente=false,wake;
 const img={x:0,y:0,s:1,r:0,e:1},pan={x:0,y:0};
 
 async function abrir(id){
  if(stream)stream.getTracks().forEach(t=>t.stop());
  const base={width:{ideal:1920},height:{ideal:1440},aspectRatio:{ideal:4/3},zoom:true};
- if(id==='user')base.facingMode={exact:'user'};else if(id)base.deviceId={exact:id};else base.facingMode={ideal:'environment'};
+ if(id)base.deviceId={exact:id};else base.facingMode={ideal:'environment'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:base,audio:false});}
- catch(e){$('inicio').style.display='grid';$('msg').textContent='No se pudo abrir la cámara seleccionada. Revisa el permiso de cámara de «prueba versión 2» o prueba otra lente.';return;}
+ catch(e){$('inicio').style.display='grid';$('msg').textContent=`No se pudo abrir la cámara (${e.name}). Revisa el permiso y vuelve a intentarlo.`;return false;}
+ if(document.hidden&&pausada){stream.getTracks().forEach(t=>t.stop());return false;}
  video.srcObject=stream;track=stream.getVideoTracks()[0];
  $('inicio').style.display='none';
  await new Promise(r=>setTimeout(r,700));
  caps=track.getCapabilities?track.getCapabilities():{};
  configurar();
+ await listarLentes();
+ return true;
+}
+
+async function listarLentes(){
+ try{
+  const d=await navigator.mediaDevices.enumerateDevices();
+  lentes=d.filter(x=>{
+   if(x.kind!=='videoinput')return false;
+   const f=x.getCapabilities?.().facingMode||[];
+   return f.length?f.includes('environment'):/back|rear|trasera|environment/i.test(x.label);
+  }).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+ }catch(e){lentes=[];}
+ const actual=track&&track.getSettings().deviceId;
+ $('lentes').replaceChildren(...lentes.map((l,i)=>{
+  const b=document.createElement('button');
+  b.textContent=i+1;b.title=l.label;b.setAttribute('aria-label','Lente '+(i+1));
+  b.className=l.deviceId===actual?'on':'';b.onclick=()=>cambiarLente(l.deviceId);
+  return b;
+ }));
+ $('lentesV').textContent=lentes.length+' det.';
+}
+
+async function cambiarLente(id){
+ const previa=track&&track.getSettings().deviceId;
+ if(cambiando||id===previa)return;
+ cambiando=true;manual=false;
+ let ok=false;
+ try{
+  ok=await abrir(id);
+  if(ok)S.lenteId=id;else if(previa)await abrir(previa);
+  await aplicar();
+  if(!ok)$('aviso').textContent='Esa lente no se pudo abrir.';
+  guardarSesion();
+ }finally{cambiando=false;}
 }
 
 function rangoFoco(){
@@ -148,7 +183,7 @@ function rangoFoco(){
 }
 
 function configurar(){
- manual=false;video.style.transform='';
+ manual=false;puntual=false;video.style.transform='';
  const z=caps.zoom;
  zoom.min=z?z.min:1;
  zoom.max=z?z.max:5;
@@ -200,17 +235,12 @@ async function aplicar(){
  }
  if(caps.exposureCompensation&&!expo.disabled){
   const v=+expo.value,centro=expoCentro(),tol=(+expo.step||0.1)*0.6;
-  if(Math.abs(v-centro)<=tol){
-   if((caps.exposureMode||[]).includes('continuous'))c.exposureMode='continuous';
-   c.exposureCompensation=0;
-  }else{
-   if((caps.exposureMode||[]).includes('continuous'))c.exposureMode='continuous';
-   c.exposureCompensation=v;
-  }
+  if((caps.exposureMode||[]).includes('continuous'))c.exposureMode='continuous';
+  c.exposureCompensation=Math.abs(v-centro)<=tol?0:v;
  }
  if(rangoFoco()){
   if(manual){c.focusMode='manual';c.focusDistance=distancia();}
-  else if((caps.focusMode||[]).includes('continuous'))c.focusMode='continuous';
+  else if(!puntual&&(caps.focusMode||[]).includes('continuous'))c.focusMode='continuous';
  }
  try{if(Object.keys(c).length)await track.applyConstraints({advanced:[c]});}
  catch(e){$('aviso').textContent='La cámara rechazó ese ajuste.';}
@@ -219,7 +249,7 @@ async function aplicar(){
 }
 zoom.oninput=()=>{$('zoomV').textContent=(+zoom.value).toFixed(1)+'×';aplicar();};
 expo.oninput=()=>{actualizarTextoExpo();aplicar();};
-foco.oninput=()=>{manual=true;$('focoV').textContent=Math.round(distancia()*100)+' cm';aplicar();};
+foco.oninput=()=>{manual=true;puntual=false;$('focoV').textContent=Math.round(distancia()*100)+' cm';aplicar();};
 
 function pintar(){
  calco.style.transform=`translate(-50%,-50%) translate(${img.x}px,${img.y}px) rotate(${img.r}deg) scale(${img.s*img.e},${img.s})`;
@@ -231,8 +261,7 @@ $('archivo').onchange=e=>{
  oculto=false;
  if(typeof inter!=='undefined'&&inter)intermitente(false);
  calco.style.visibility='visible';
- cargar(f);
- bd('put',f);
+ cargar(f,true);
  e.target.value='';
 };
 $('op').oninput=e=>{calco.style.opacity=e.target.value/100;$('opV').textContent=e.target.value+' %';};
@@ -277,8 +306,9 @@ $('abrir').oncontextmenu=e=>e.preventDefault();
 
 async function iniciarCamara(){
  completa();despierta();
- await abrir(S.lenteId);if(!stream&&S.lenteId)await abrir();
- if(!stream)return;
+ let ok=await abrir(S.lenteId);
+ if(!ok&&S.lenteId)ok=await abrir();
+ if(!ok)return;
  if(S.zoom){zoom.value=Math.min(+zoom.max,Math.max(+zoom.min,+S.zoom));$('zoomV').textContent=(+zoom.value).toFixed(1)+'×';}
  if(S.c&&S.c.expo!=null&&!expo.disabled){expo.value=Math.min(+expo.max,Math.max(+expo.min,+S.c.expo));actualizarTextoExpo();}
  if(S.manual&&rangoFoco()){manual=true;foco.value=S.foco;$('focoV').textContent=Math.round(distancia()*100)+' cm';}
@@ -289,6 +319,7 @@ $('bIniciar').onclick=iniciarCamara;
 let pausada=false,reabriendo=false;
 async function reanudar(){
  if(document.hidden){
+  guardarSesion();
   if(!stream||pausada)return;
   if(track&&track.readyState==='live'){
    S.lenteId=track.getSettings().deviceId;S.zoom=zoom.value;S.manual=manual;S.foco=foco.value;
@@ -347,6 +378,7 @@ function guardar(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=nombre;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  $('aviso').textContent='Descarga solicitada: comprueba que el archivo aparezca.';
   avisoCaptura();
  },'image/png');
 }
@@ -399,8 +431,10 @@ function repintarCalco(){
   calco.style.visibility=(typeof contacto!=='undefined'&&(contacto||(inter?fase:oculto)))?'hidden':'visible';
  });
 }
-function cargar(f){const i=new Image(),u=URL.createObjectURL(f);
- i.onload=()=>{original=i;filtrar();URL.revokeObjectURL(u);};i.src=u;}
+function cargar(f,nueva){const i=new Image(),u=URL.createObjectURL(f);
+ i.onload=()=>{original=i;filtrar();URL.revokeObjectURL(u);if(nueva)bd('put',f);};
+ i.onerror=()=>{URL.revokeObjectURL(u);$('aviso').textContent='No se pudo leer esa imagen. Prueba con JPG o PNG.';};
+ i.src=u;}
 function filtrar(){
  if(!original)return;
  const k=Math.min(1,1600/Math.max(original.width,original.height)),w=Math.round(original.width*k),h=Math.round(original.height*k);
@@ -512,7 +546,7 @@ escena.addEventListener('pointerup',async e=>{
  const c={pointsOfInterest:[p]};
  const fm=caps.focusMode||[];if(fm.includes('single-shot'))c.focusMode='single-shot';else if(fm.includes('continuous'))c.focusMode='continuous';
  manual=false;$('focoV').textContent='Auto';
- try{await track.applyConstraints({advanced:[c]});$('aviso').textContent='Enfoque solicitado en ese punto.';}
+ try{await track.applyConstraints({advanced:[c]});puntual=c.focusMode==='single-shot';$('aviso').textContent='Enfoque solicitado en ese punto.';}
  catch(x){$('aviso').textContent='No admite enfoque al tocar.';}
 });
 
@@ -531,7 +565,7 @@ $('bNivel').onclick=()=>nivel($('nivel').style.display!=='block');
 function bd(op,v){return new Promise(ok=>{const q=indexedDB.open('camara-lucida',1);
  q.onupgradeneeded=()=>q.result.createObjectStore('s');
  q.onsuccess=()=>{const t=q.result.transaction('s',op==='get'?'readonly':'readwrite'),a=t.objectStore('s'),r=op==='get'?a.get('img'):a.put(v,'img');
-  t.oncomplete=()=>{q.result.close();ok(r.result);};};
+  t.oncomplete=()=>{q.result.close();ok(r.result);};t.onabort=()=>{q.result.close();ok();};};
  q.onerror=()=>ok();});}
 const campos=['op','expo','vista','filtro','neg','umbral','seg','div','color','grosor','opr','diag','cruz'];
 const clave=i=>$(i).type==='checkbox'?'checked':'value';
@@ -541,7 +575,7 @@ function guardarSesion(){
  const d={c,img,pan,oculto,inter,manual:track?manual:S.manual,foco:track?foco.value:S.foco,zoom:track?zoom.value:S.zoom,
   lenteId:track&&track.readyState==='live'?track.getSettings().deviceId:S.lenteId,rej:$('bRejilla').classList.contains('on'),
   niv:$('bNivel').classList.contains('on'),verTop:bv.style.top||'',barra:$('abajo').classList.contains('oculto'),bloq:document.body.classList.contains('bloq')};
- try{localStorage.setItem('camara-lucida',JSON.stringify(d));}catch(e){}
+ try{const t=JSON.stringify(d);if(t!==ultimo){localStorage.setItem('camara-lucida',t);ultimo=t;}}catch(e){}
 }
 (async()=>{
  if(S.c){
@@ -554,10 +588,10 @@ function guardarSesion(){
   if(S.verTop)bv.style.top=S.verTop;nivel(!!S.niv);oculto=!!S.oculto;intermitente(!!S.inter);
   document.body.classList.toggle('bloq',!!S.bloq);pintar();
  }
- const f=await bd('get');if(f)cargar(f);
+ iniciarCamara();
+ try{const f=await bd('get');if(f&&!original)cargar(f);}catch(e){}
  setInterval(guardarSesion,1000);
  addEventListener('pagehide',guardarSesion);
- iniciarCamara();
 })();
 </script>
 </body>
