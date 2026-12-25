@@ -17,9 +17,17 @@ video{inset:0;width:100%;height:100%;object-fit:cover}
  background-image:linear-gradient(var(--azul) 1px,transparent 1px),linear-gradient(90deg,var(--azul) 1px,transparent 1px);
  background-size:25vw 25vw;opacity:.55}
 .zona{position:fixed;left:0;right:0;z-index:2}
-#arriba{top:0;display:flex;gap:6px;overflow-x:auto;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+#arriba{top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.50);border-radius:20px;padding:2px;overflow-x:auto;scrollbar-width:none;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14)}
+#arriba::-webkit-scrollbar{display:none}
 button{flex:none;background:var(--panel);color:var(--texto);border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;font:inherit}
 button.on{background:var(--azul);color:#06222f}
+#arriba button{flex:1 1 0;min-width:34px;height:42px;display:grid;place-items:center;background:transparent;color:#fff;border:0;border-radius:0;padding:0;position:relative}
+#arriba button+button::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:rgba(255,255,255,.22)}
+#arriba button:first-child{border-radius:18px 0 0 18px}
+#arriba button:last-child{border-radius:0 18px 18px 0}
+#arriba button.on{background:rgba(124,199,238,.85);color:#06222f}
+#arriba button:active{background:rgba(255,255,255,.18)}
+#arriba svg{width:21px;height:21px;display:block;pointer-events:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #abajo{bottom:0;background:var(--panel);padding:8px 14px calc(10px + env(safe-area-inset-bottom))}
 .fila{display:grid;grid-template-columns:62px 1fr 56px;align-items:center;gap:8px}
 .fila output{text-align:right;font-variant-numeric:tabular-nums}
@@ -29,11 +37,6 @@ input:disabled{opacity:.3}
 #abrir{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;display:none;opacity:.55}
 #inicio{position:fixed;inset:0;z-index:4;display:grid;place-content:center;gap:14px;text-align:center;background:#000;padding:24px}
 #inicio button{background:var(--azul);color:#06222f;font-size:18px;padding:16px 28px}
-#burbuja{position:fixed;right:12px;top:40%;z-index:3;width:62px;height:62px;touch-action:none;-webkit-user-select:none;user-select:none}
-#burbuja button{position:absolute;padding:0;border-radius:50%}
-#capturar{width:62px;height:62px;font-size:26px;opacity:.85;touch-action:none}
-#quitar{width:24px;height:24px;right:-6px;top:-8px;font-size:12px}
-body.bloq #quitar{display:none}
 #pestana{display:block;margin:0 auto;width:76px;padding:6px;pointer-events:auto}
 #abajo.oculto{background:none;pointer-events:none}
 #abajo.oculto>:not(#pestana){display:none}
@@ -68,23 +71,22 @@ body.bloq #abrir{display:block}
 </div>
 
 <div id="arriba" class="zona">
- <button id="bImg">Imagen</button>
- <button id="bBloq">Bloquear</button>
- <button id="bGirar">Girar</button>
- <button id="bEspejo">Espejo</button>
- <button id="bAjustes">Ajustes</button>
- <button id="bInter">Intermitente</button>
- <button id="bNivel">Nivel</button>
- <button id="bRejilla">Cuadrícula</button>
- <button id="bCentrar">Centrar</button>
- <button id="bBurbuja" class="on">Burbuja</button>
- <button id="bFull">Pantalla completa</button>
+ <button id="bImg" aria-label="Seleccionar imagen" title="Seleccionar imagen"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><circle cx="12" cy="14" r="3.5"/></svg></button>
+ <button id="bBloq" aria-label="Bloquear" title="Bloquear"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+ <button id="bGirar" aria-label="Girar" title="Girar"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/></svg></button>
+ <button id="bEspejo" aria-label="Espejo" title="Espejo"><svg viewBox="0 0 24 24"><path d="M12 4v16"/><path d="M9 8l-5 4 5 4V8z" fill="currentColor" stroke="none"/><path d="M15 8l5 4-5 4V8z" fill="currentColor" stroke="none"/></svg></button>
+ <button id="bInter" aria-label="Intermitente" title="Intermitente"><svg viewBox="0 0 24 24"><path d="M13 2L4.5 13H11l-1 9 8.5-11H12l1-9z" fill="currentColor" stroke="none"/></svg></button>
+ <button id="bNivel" aria-label="Nivel" title="Nivel"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></button>
+ <button id="bRejilla" aria-label="Cuadrícula" title="Cuadrícula"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9.33 4v16M14.66 4v16M4 9.33h16M4 14.66h16"/></svg></button>
+ <button id="bCentrar" aria-label="Centrar" title="Centrar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
+ <button id="bBurbuja" aria-label="Capturar pantalla" title="Capturar pantalla"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-7.5-7.5 7.5 7.5 0 0 1 7.5 7.5z"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="none"/></svg></button>
+ <button id="bAjustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div>
 
 <div id="abajo" class="zona">
  <button id="pestana" aria-label="Esconder controles" aria-expanded="true">▼</button>
  <div class="fila"><label for="op">Calco</label><input id="op" type="range" min="0" max="100" value="50"><output id="opV">50 %</output></div>
- <div class="fila"><label for="zoom">Cámara</label><input id="zoom" type="range" min="0.5" max="5" step="0.1" value="1"><output id="zoomV">1.0×</output></div>
+ <div class="fila"><label for="zoom">Cámara</label><input id="zoom" type="range" min="1" max="5" step="0.1" value="1"><output id="zoomV">1.0×</output></div>
  <div class="fila"><label for="expo">Exposición</label><input id="expo" type="range" min="-2" max="2" step="0.1" value="0" disabled><output id="expoV">Auto</output></div>
  <div class="fila"><label for="vista">Vista</label><input id="vista" type="range" min="1" max="5" step="0.05" value="1"><output id="vistaV">1.0×</output></div>
  <div class="fila"><label for="foco">Enfoque</label><input id="foco" type="range" min="0" max="1000" value="500" disabled><output id="focoV">Auto</output></div>
@@ -112,7 +114,6 @@ body.bloq #abrir{display:block}
 <button id="bVer">Ver dibujo</button>
 <button id="deshacer">↶ Deshacer centrado</button>
 <div id="nivel"><i></i><span></span></div>
-<div id="burbuja"><button id="capturar" aria-label="Capturar">📷</button><button id="quitar" aria-label="Quitar burbuja">✕</button></div>
 <button id="abrir">Mantén para desbloquear</button>
 <div id="inicio">
  <p id="msg">prueba versión 2</p>
@@ -149,10 +150,10 @@ function rangoFoco(){
 function configurar(){
  manual=false;video.style.transform='';
  const z=caps.zoom;
- zoom.min=z?z.min:0.5;
+ zoom.min=z?z.min:1;
  zoom.max=z?z.max:5;
  zoom.step=(z&&z.step)||0.1;
- zoom.value=z?(track.getSettings().zoom||Math.max(z.min,1)):1;
+ zoom.value=z?(track.getSettings().zoom||z.min):1;
  $('zoomV').textContent=(+zoom.value).toFixed(1)+'×';
  const ec=caps.exposureCompensation;
  if(ec&&ec.max>ec.min){
@@ -169,7 +170,7 @@ function configurar(){
  actualizarTextoExpo();
  const r=rangoFoco();
  foco.disabled=!r;$('focoV').textContent='Auto';
- const infoZ=z?`Zoom real: ${z.min.toFixed(1)}×–${z.max.toFixed(1)}×${z.min>=1?' (WebView sin 0.5×)':''}`:'Zoom digital (0.5×–5×)';
+ const infoZ=z?`Zoom: ${z.min.toFixed(1)}×–${z.max.toFixed(1)}×`:'Zoom digital';
  const infoE=ec?`Exp: ${ec.min} a ${ec.max}`:'Exp: no expuesta por WebView';
  const infoF=r?`Enfoque: ${Math.round(r.min*100)}–${Math.round(r.max*100)} cm`:'Enfoque auto';
  $('aviso').textContent=`${infoZ} · ${infoE} · ${infoF}`;
@@ -258,7 +259,6 @@ async function completa(){
 async function despierta(){
  try{wake=await navigator.wakeLock.request('screen');}catch(e){}
 }
-$('bFull').onclick=()=>document.fullscreenElement?document.exitFullscreen():completa();
 $('bBloq').onclick=()=>{document.body.classList.add('bloq');completa();despierta();};
 let espera;
 const soltar=()=>{clearTimeout(espera);$('abrir').classList.remove('carga');};
@@ -275,29 +275,13 @@ $('bIniciar').onclick=async()=>{completa();despierta();
  aplicar();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream)despierta();});
 
-// Burbuja: tocar captura, arrastrar mueve
-const burbuja=$('burbuja'),capturar=$('capturar');
-let toque;
-function ver(si){burbuja.style.display=si?'block':'none';$('bBurbuja').classList.toggle('on',si);}
-$('quitar').onclick=()=>ver(false);
-$('bBurbuja').onclick=()=>ver(burbuja.style.display==='none');
-capturar.onpointerdown=e=>{
- capturar.setPointerCapture(e.pointerId);
- const r=burbuja.getBoundingClientRect();
- toque={x:e.clientX,y:e.clientY,l:r.left,t:r.top,movio:false};
-};
-capturar.onpointermove=e=>{
- if(!toque)return;
- const dx=e.clientX-toque.x,dy=e.clientY-toque.y;
- if(Math.hypot(dx,dy)>8)toque.movio=true;
- if(!toque.movio)return;
- burbuja.style.right='auto';
- burbuja.style.left=Math.min(innerWidth-62,Math.max(0,toque.l+dx))+'px';
- burbuja.style.top=Math.min(innerHeight-62,Math.max(8,toque.t+dy))+'px';
-};
-capturar.onpointerup=()=>{if(toque&&!toque.movio)guardar();toque=null;};
-capturar.onpointercancel=()=>toque=null;
-capturar.oncontextmenu=e=>e.preventDefault();
+// Botón de burbuja en la barra superior: captura directamente la pantalla
+const bBurbuja=$('bBurbuja');
+bBurbuja.onclick=()=>guardar();
+function avisoCaptura(){
+ bBurbuja.classList.add('on');
+ setTimeout(()=>bBurbuja.classList.remove('on'),650);
+}
 
 // Une cámara, calco y cuadrícula en una imagen (sin botones)
 function guardar(){
@@ -320,7 +304,7 @@ function guardar(){
  const nombre='captura-'+Date.now()+'.png';
  if(window.AndroidBridge&&typeof window.AndroidBridge.guardarImagen==='function'){
   window.AndroidBridge.guardarImagen(lienzo.toDataURL('image/png'),nombre);
-  capturar.textContent='✓';setTimeout(()=>capturar.textContent='📷',900);
+  avisoCaptura();
   return;
  }
  lienzo.toBlob(b=>{
@@ -328,7 +312,7 @@ function guardar(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=nombre;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-  capturar.textContent='✓';setTimeout(()=>capturar.textContent='📷',900);
+  avisoCaptura();
  },'image/png');
 }
 
@@ -418,10 +402,44 @@ function intermitente(si){inter=si;fase=false;clearInterval(tInter);$('bInter').
 $('bInter').onclick=()=>intermitente(!inter);
 $('seg').onchange=()=>{if(inter)intermitente(true);};
 const bv=$('bVer');
-bv.onpointerdown=e=>{bv.setPointerCapture(e.pointerId);contacto=Date.now();visible();};
-bv.onpointerup=()=>{const corto=Date.now()-contacto<300;contacto=0;
- if(corto){if(inter){oculto=false;intermitente(false);}else oculto=!oculto;}visible();};
-bv.onpointercancel=()=>{contacto=0;visible();};
+let bvDrag=null;
+function moverBVer(y){
+ const maxY=Math.max(64,innerHeight-bv.offsetHeight-16);
+ const ny=Math.min(maxY,Math.max(64,y));
+ bv.style.top=ny+'px';
+ return ny;
+}
+bv.onpointerdown=e=>{
+ bv.setPointerCapture(e.pointerId);
+ const r=bv.getBoundingClientRect();
+ bvDrag={y:e.clientY,top:r.top,movio:false};
+ contacto=Date.now();
+ visible();
+};
+bv.onpointermove=e=>{
+ if(!bvDrag)return;
+ const dy=e.clientY-bvDrag.y;
+ if(Math.abs(dy)>8){
+  if(!bvDrag.movio){
+   bvDrag.movio=true;
+   contacto=0;
+   visible();
+  }
+  moverBVer(bvDrag.top+dy);
+ }
+};
+bv.onpointerup=()=>{
+ if(bvDrag&&bvDrag.movio){
+  bvDrag=null;
+  guardarSesion();
+  return;
+ }
+ bvDrag=null;
+ const corto=Date.now()-contacto<300;contacto=0;
+ if(corto){if(inter){oculto=false;intermitente(false);}else oculto=!oculto;}
+ visible();
+};
+bv.onpointercancel=()=>{bvDrag=null;contacto=0;visible();};
 bv.oncontextmenu=e=>e.preventDefault();
 
 // Enfoque al tocar
@@ -463,7 +481,7 @@ function guardarSesion(){
  const c={};campos.forEach(i=>c[i]=$(i)[clave(i)]);
  const d={c,img,pan,oculto,inter,manual:track?manual:S.manual,foco:track?foco.value:S.foco,zoom:track?zoom.value:S.zoom,
   lenteId:track?track.getSettings().deviceId:S.lenteId,rej:$('bRejilla').classList.contains('on'),
-  niv:$('bNivel').classList.contains('on'),bur:burbuja.style.display!=='none',barra:$('abajo').classList.contains('oculto'),bloq:document.body.classList.contains('bloq')};
+  niv:$('bNivel').classList.contains('on'),verTop:bv.style.top||'',barra:$('abajo').classList.contains('oculto'),bloq:document.body.classList.contains('bloq')};
  try{localStorage.setItem('camara-lucida',JSON.stringify(d));}catch(e){}
 }
 (async()=>{
@@ -474,7 +492,7 @@ function guardarSesion(){
   if(S.rej)$('bRejilla').click();
   if(S.barra)$('pestana').click();
   moverVista(0,0);moverVista(S.pan.x-pan.x,S.pan.y-pan.y);$('vistaV').textContent=(+S.c.vista).toFixed(1)+'×';
-  ver(S.bur);nivel(S.niv);oculto=S.oculto;intermitente(S.inter);
+  if(S.verTop)bv.style.top=S.verTop;nivel(S.niv);oculto=S.oculto;intermitente(S.inter);
   document.body.classList.toggle('bloq',!!S.bloq);pintar();
  }
  const f=await bd('get');if(f)cargar(f);
