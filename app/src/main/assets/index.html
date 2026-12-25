@@ -273,7 +273,30 @@ $('bIniciar').onclick=async()=>{completa();despierta();
  if(S.c&&S.c.expo!=null&&!expo.disabled){expo.value=Math.min(+expo.max,Math.max(+expo.min,+S.c.expo));actualizarTextoExpo();}
  if(S.manual&&rangoFoco()){manual=true;foco.value=S.foco;$('focoV').textContent=Math.round(distancia()*100)+' cm';}
  aplicar();};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream)despierta();});
+// Android quita la cámara al cambiar de app: soltarla al salir y reabrirla al volver
+let pausada=false,reabriendo=false;
+async function reanudar(){
+ if(document.hidden){
+  if(!stream||pausada)return;
+  if(track&&track.readyState==='live'){
+   S.lenteId=track.getSettings().deviceId;S.zoom=zoom.value;S.manual=manual;S.foco=foco.value;
+   S.c=Object.assign(S.c||{},{expo:expo.value});
+  }
+  pausada=true;
+  stream.getTracks().forEach(t=>t.stop());video.srcObject=null;
+  return;
+ }
+ if(!pausada||reabriendo)return;
+ reabriendo=true;pausada=false;despierta();
+ for(let n=0;n<3&&!document.hidden;n++){
+  await new Promise(r=>setTimeout(r,n*600));
+  await $('bIniciar').onclick();
+  if(track&&track.readyState==='live')break;
+ }
+ reabriendo=false;
+ if(document.hidden)reanudar();
+}
+document.addEventListener('visibilitychange',reanudar);
 
 // Botón de burbuja en la barra superior: captura directamente la pantalla
 const bBurbuja=$('bBurbuja');
@@ -480,7 +503,7 @@ let S={};try{S=JSON.parse(localStorage.getItem('camara-lucida'))||{};}catch(e){}
 function guardarSesion(){
  const c={};campos.forEach(i=>c[i]=$(i)[clave(i)]);
  const d={c,img,pan,oculto,inter,manual:track?manual:S.manual,foco:track?foco.value:S.foco,zoom:track?zoom.value:S.zoom,
-  lenteId:track?track.getSettings().deviceId:S.lenteId,rej:$('bRejilla').classList.contains('on'),
+  lenteId:track&&track.readyState==='live'?track.getSettings().deviceId:S.lenteId,rej:$('bRejilla').classList.contains('on'),
   niv:$('bNivel').classList.contains('on'),verTop:bv.style.top||'',barra:$('abajo').classList.contains('oculto'),bloq:document.body.classList.contains('bloq')};
  try{localStorage.setItem('camara-lucida',JSON.stringify(d));}catch(e){}
 }
