@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>prueba versión 2</title>
+<title>PaCalcar by Erick</title>
 <style>
 :root{--azul:#7cc7ee;--panel:rgba(12,18,24,.68);--texto:#eef4f7}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -116,7 +116,7 @@ body.bloq #abrir{display:block}
 <div id="nivel"><i></i><span></span></div>
 <button id="abrir">Mantén para desbloquear</button>
 <div id="inicio">
- <p id="msg">prueba versión 2</p>
+ <p id="msg">PaCalcar by Erick</p>
  <button id="bIniciar">Abrir cámara</button>
 </div>
 <input id="archivo" type="file" accept="image/*" hidden>
@@ -132,7 +132,7 @@ async function abrir(id){
  const base={width:{ideal:1920},height:{ideal:1080},zoom:true};
  if(id==='user')base.facingMode={exact:'user'};else if(id)base.deviceId={exact:id};else base.facingMode={ideal:'environment'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:base,audio:false});}
- catch(e){$('inicio').style.display='grid';$('msg').textContent='No se pudo abrir la cámara seleccionada. Revisa el permiso de cámara de «prueba versión 2» o prueba otra lente.';return;}
+ catch(e){$('inicio').style.display='grid';$('msg').textContent='No se pudo abrir la cámara seleccionada. Revisa el permiso de cámara de «PaCalcar by Erick» o prueba otra lente.';return;}
  video.srcObject=stream;track=stream.getVideoTracks()[0];
  $('inicio').style.display='none';
  await new Promise(r=>setTimeout(r,700));
