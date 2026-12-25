@@ -44,7 +44,6 @@ body.bloq #quitar{display:none}
 body.bloq .zona{display:none}
 body.bloq #abrir{display:block}
 #rejilla{width:100%;height:100%;background:none;opacity:1}
-#lentesP{top:64px;display:none;max-height:58%;overflow:auto;background:#0c1218f2;padding:10px;border-bottom:1px solid #ffffff25}#lentesP.abierto{display:block}body.bloq #lentesP{display:none}#lentesP button{margin:0 4px 8px 0}#lentesP label{display:flex;justify-content:space-between;min-height:38px;align-items:center;gap:8px}#lentesP select{max-width:62%;font:inherit;background:#16202a;color:var(--texto);border:1px solid #ffffff30;border-radius:6px;padding:4px 6px}#infoLentes{margin-top:6px;padding:8px;border-radius:8px;background:#00000066;font-size:12px;line-height:1.4;color:#cbe5f5;white-space:pre-wrap}#lentesP button.activo{background:var(--azul);color:#06222f}
 #panel{top:64px;display:none;max-height:45%;overflow:auto;background:#0c1218ee;padding:10px}
 #panel.abierto{display:block}body.bloq #panel{display:none}
 #panel label{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:36px}
@@ -71,12 +70,10 @@ body.bloq #abrir{display:block}
 <div id="arriba" class="zona">
  <button id="bImg">Imagen</button>
  <button id="bBloq">Bloquear</button>
- <button id="bLente">Cambiar lente</button>
  <button id="bGirar">Girar</button>
  <button id="bEspejo">Espejo</button>
  <button id="bAjustes">Ajustes</button>
  <button id="bInter">Intermitente</button>
- <button id="bAE">Bloquear AE/AF</button>
  <button id="bNivel">Nivel</button>
  <button id="bRejilla">Cuadrícula</button>
  <button id="bCentrar">Centrar</button>
@@ -87,7 +84,8 @@ body.bloq #abrir{display:block}
 <div id="abajo" class="zona">
  <button id="pestana" aria-label="Esconder controles" aria-expanded="true">▼</button>
  <div class="fila"><label for="op">Calco</label><input id="op" type="range" min="0" max="100" value="50"><output id="opV">50 %</output></div>
- <div class="fila"><label for="zoom">Cámara</label><input id="zoom" type="range" min="1" max="5" step="0.1" value="1"><output id="zoomV">1.0×</output></div>
+ <div class="fila"><label for="zoom">Cámara</label><input id="zoom" type="range" min="0.5" max="5" step="0.1" value="1"><output id="zoomV">1.0×</output></div>
+ <div class="fila"><label for="expo">Exposición</label><input id="expo" type="range" min="-2" max="2" step="0.1" value="0" disabled><output id="expoV">Auto</output></div>
  <div class="fila"><label for="vista">Vista</label><input id="vista" type="range" min="1" max="5" step="0.05" value="1"><output id="vistaV">1.0×</output></div>
  <div class="fila"><label for="foco">Enfoque</label><input id="foco" type="range" min="0" max="1000" value="500" disabled><output id="focoV">Auto</output></div>
  <div id="flechas">
@@ -111,14 +109,6 @@ body.bloq #abrir{display:block}
 <label>Diagonales<input id="diag" type="checkbox"></label>
 <label>Cruz central<input id="cruz" type="checkbox"></label>
 </div>
-<div id="lentesP" class="zona">
-<button data-l="normal">Lente 1 (Normal)</button><button data-l="macro">Lente 2 (Macro)</button><button data-l="pano">Lente 3 (Panorámica)</button><button data-l="lente4">Lente 4 / Frontal</button><button id="bRefrescarLentes" type="button">↻ Detectar</button>
-<label>Lente 1 · Normal<select data-a="normal"></select></label>
-<label>Lente 2 · Macro<select data-a="macro"></select></label>
-<label>Lente 3 · Panorámica<select data-a="pano"></select></label>
-<label>Lente 4 · Frontal/Extra<select data-a="lente4"></select></label>
-<div id="infoLentes">Toca «↻ Detectar» si falta alguna de las 4 cámaras.</div>
-</div>
 <button id="bVer">Ver dibujo</button>
 <button id="deshacer">↶ Deshacer centrado</button>
 <div id="nivel"><i></i><span></span></div>
@@ -132,8 +122,8 @@ body.bloq #abrir{display:block}
 
 <script>
 const $=id=>document.getElementById(id);
-const video=$('video'),calco=$('calco'),zoom=$('zoom'),foco=$('foco');
-let stream,track,caps={},lentes=[],manual=false,ocupado=false,pendiente=false,wake,fijo=null;
+const video=$('video'),calco=$('calco'),zoom=$('zoom'),expo=$('expo'),foco=$('foco');
+let stream,track,caps={},manual=false,ocupado=false,pendiente=false,wake;
 const img={x:0,y:0,s:1,r:0,e:1},pan={x:0,y:0};
 
 async function abrir(id){
@@ -142,15 +132,11 @@ async function abrir(id){
  if(id==='user')base.facingMode={exact:'user'};else if(id)base.deviceId={exact:id};else base.facingMode={ideal:'environment'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:base,audio:false});}
  catch(e){$('inicio').style.display='grid';$('msg').textContent='No se pudo abrir la cámara seleccionada. Revisa el permiso de cámara de «prueba versión 2» o prueba otra lente.';return;}
- fijo=null;$('bAE').classList.remove('on');
  video.srcObject=stream;track=stream.getVideoTracks()[0];
  $('inicio').style.display='none';
  await new Promise(r=>setTimeout(r,700));
  caps=track.getCapabilities?track.getCapabilities():{};
  configurar();
- if(!lentes.length){
-  await refrescarLentes();
- }
 }
 
 function rangoFoco(){
@@ -163,13 +149,36 @@ function rangoFoco(){
 function configurar(){
  manual=false;video.style.transform='';
  const z=caps.zoom;
- zoom.min=z?z.min:1;zoom.max=z?z.max:5;zoom.step=(z&&z.step)||0.1;
- zoom.value=z?(track.getSettings().zoom||z.min):1;
+ zoom.min=z?z.min:0.5;
+ zoom.max=z?z.max:5;
+ zoom.step=(z&&z.step)||0.1;
+ zoom.value=z?(track.getSettings().zoom||Math.max(z.min,1)):1;
  $('zoomV').textContent=(+zoom.value).toFixed(1)+'×';
+ const ec=caps.exposureCompensation;
+ if(ec&&ec.max>ec.min){
+  expo.disabled=false;
+  expo.min=ec.min;
+  expo.max=ec.max;
+  expo.step=ec.step||0.1;
+  const val=track.getSettings().exposureCompensation;
+  expo.value=(val!=null)?val:0;
+ }else{
+  expo.disabled=true;
+  expo.min=-2;expo.max=2;expo.step=0.1;expo.value=0;
+ }
+ actualizarTextoExpo();
  const r=rangoFoco();
  foco.disabled=!r;$('focoV').textContent='Auto';
- $('aviso').textContent=(r?`Enfoque: de ${Math.round(r.min*100)} a ${Math.round(r.max*100)} cm. Izquierda cerca, derecha lejos.`
-  :'Este lente no permite enfoque manual. Prueba «Cambiar lente».')+(z?'':' Zoom digital.');
+ const infoZ=z?`Zoom real: ${z.min.toFixed(1)}×–${z.max.toFixed(1)}×${z.min>=1?' (WebView sin 0.5×)':''}`:'Zoom digital (0.5×–5×)';
+ const infoE=ec?`Exp: ${ec.min} a ${ec.max}`:'Exp: no expuesta por WebView';
+ const infoF=r?`Enfoque: ${Math.round(r.min*100)}–${Math.round(r.max*100)} cm`:'Enfoque auto';
+ $('aviso').textContent=`${infoZ} · ${infoE} · ${infoF}`;
+}
+function expoCentro(){return (+expo.min+ +expo.max)/2;}
+function actualizarTextoExpo(){
+ const v=+expo.value,c=expoCentro(),tol=(+expo.step||0.1)*0.6;
+ if(expo.disabled||Math.abs(v-c)<=tol){$('expoV').textContent='Auto';}
+ else{$('expoV').textContent=(v>0?'+':'')+v.toFixed(1)+' EV';}
 }
 
 // La barra da más precisión en las distancias cortas
@@ -183,19 +192,33 @@ async function aplicar(){
  if(ocupado){pendiente=true;return;}
  ocupado=true;
  const c={};
- if(caps.zoom)c.zoom=+zoom.value;else video.style.transform=`scale(${zoom.value})`;
+ if(caps.zoom){
+  c.zoom=Math.min(caps.zoom.max,Math.max(caps.zoom.min,+zoom.value));
+ }else{
+  video.style.transform=`scale(${zoom.value})`;
+ }
+ if(caps.exposureCompensation&&!expo.disabled){
+  const v=+expo.value,centro=expoCentro(),tol=(+expo.step||0.1)*0.6;
+  if(Math.abs(v-centro)<=tol){
+   if((caps.exposureMode||[]).includes('continuous'))c.exposureMode='continuous';
+   c.exposureCompensation=0;
+  }else{
+   if((caps.exposureMode||[]).includes('continuous'))c.exposureMode='continuous';
+   c.exposureCompensation=v;
+  }
+ }
  if(rangoFoco()){
   if(manual){c.focusMode='manual';c.focusDistance=distancia();}
   else if((caps.focusMode||[]).includes('continuous'))c.focusMode='continuous';
  }
- if(fijo)Object.assign(c,fijo);
  try{if(Object.keys(c).length)await track.applyConstraints({advanced:[c]});}
  catch(e){$('aviso').textContent='La cámara rechazó ese ajuste.';}
  ocupado=false;
  if(pendiente){pendiente=false;aplicar();}
 }
 zoom.oninput=()=>{$('zoomV').textContent=(+zoom.value).toFixed(1)+'×';aplicar();};
-foco.oninput=()=>{soltarAE();manual=true;$('focoV').textContent=Math.round(distancia()*100)+' cm';aplicar();};
+expo.oninput=()=>{actualizarTextoExpo();aplicar();};
+foco.oninput=()=>{manual=true;$('focoV').textContent=Math.round(distancia()*100)+' cm';aplicar();};
 
 function pintar(){
  calco.style.transform=`translate(-50%,-50%) translate(${img.x}px,${img.y}px) rotate(${img.r}deg) scale(${img.s*img.e},${img.s})`;
@@ -243,97 +266,11 @@ $('abrir').onpointerdown=()=>{soltar();$('abrir').classList.add('carga');espera=
 $('abrir').onpointerup=$('abrir').onpointerleave=$('abrir').onpointercancel=soltar;
 $('abrir').oncontextmenu=e=>e.preventDefault();
 
-let asig={};try{asig=JSON.parse(localStorage.getItem('camara-lucida-lentes'))||{};}catch(e){}
-let camarasNativas=[];
-function leerCamarasNativas(){
- try{
-  if(window.AndroidBridge&&typeof window.AndroidBridge.listarCamarasNativas==='function'){
-   camarasNativas=JSON.parse(window.AndroidBridge.listarCamarasNativas()||'[]');
-  }
- }catch(e){camarasNativas=[];}
-}
-function etiquetaLente(d,i){
- const base=d.label||('Cámara '+(i+1));
- const idShort=d.deviceId?(' ['+d.deviceId.slice(0,8)+']'):'';
- return base+idShort;
-}
-function actualizarInfoLentes(){
- const el=$('infoLentes');
- if(!el)return;
- const lineas=[];
- lineas.push('Lentes accesibles desde cámara web: '+lentes.length);
- if(camarasNativas.length){
-  lineas.push('Cámaras físicas/lógicas reportadas por Android: '+camarasNativas.length);
-  camarasNativas.forEach(c=>{
-   const focoMin=c.minFocusCm!=null?(c.minFocusCm+' cm'):'fijo/N/D';
-   lineas.push('• ID '+c.id+' ('+c.facing+') · '+c.focalMm+' mm · mín: '+focoMin+' · '+c.role);
-  });
- }else{
-  lentes.forEach((d,i)=>lineas.push('• #'+(i+1)+' '+etiquetaLente(d,i)));
- }
- el.textContent=lineas.join('\n');
-}
-async function refrescarLentes(){
- leerCamarasNativas();
- try{
-  const d=await navigator.mediaDevices.enumerateDevices();
-  lentes=d.filter(x=>x.kind==='videoinput')
-   .sort((x,y)=>(x.label||'').localeCompare(y.label||'',undefined,{numeric:true}));
- }catch(e){lentes=[];}
- listar();
-}
-function listar(){
- document.querySelectorAll('#lentesP select').forEach(se=>{
-  const opciones=[new Option('Automático','')];
-  lentes.forEach((d,i)=>opciones.push(new Option(etiquetaLente(d,i),d.deviceId)));
-  se.replaceChildren(...opciones);
-  se.value=asig[se.dataset.a]||'';
-  if(se.selectedIndex<0)se.value='';
- });
- actualizarInfoLentes();
-}
-function marcarBotonLente(tipo){
- document.querySelectorAll('#lentesP button[data-l]').forEach(b=>b.classList.toggle('activo',b.dataset.l===tipo));
-}
-async function probar(id){
- await abrir(id);
- if($('inicio').style.display!=='none'){await abrir();$('aviso').textContent='No se pudo abrir esa cámara. Prueba otro ID en la lista.';return false;}
- return true;
-}
-async function elegir(tipo){
- const orden=['normal','macro','pano','lente4'];
- const idx=orden.indexOf(tipo);
- const fallback=(idx>=0&&lentes[idx])?lentes[idx].deviceId:(lentes[0]&&lentes[0].deviceId);
- const targetId=asig[tipo]||(tipo==='lente4'&&!asig.lente4&&lentes.length<4?'user':fallback);
- if(!await probar(targetId))return;
- marcarBotonLente(tipo);
- if(tipo==='normal'&&caps.zoom&&!asig.normal){zoom.value=1;}
- if(tipo==='pano'&&!asig.pano){
-  if(caps.zoom&&caps.zoom.min<1)zoom.value=caps.zoom.min;
-  else $('aviso').textContent='Elige manualmente la lente de Panorámica en el desplegable.';
- }
- if(tipo==='macro'&&!asig.macro)$('aviso').textContent='Elige manualmente la lente Macro en el desplegable (revisa la distancia mínima abajo).';
- if(tipo==='lente4'&&!asig.lente4)$('aviso').textContent='Elige manualmente la lente 4 o frontal en el desplegable.';
- $('zoomV').textContent=(+zoom.value).toFixed(1)+'×';aplicar();
-}
-$('bLente').onclick=e=>{
- $('panel').classList.remove('abierto');$('bAjustes').classList.remove('on');
- const abierto=$('lentesP').classList.toggle('abierto');
- e.target.classList.toggle('on',abierto);
- if(abierto)refrescarLentes();
-};
-$('bRefrescarLentes').onclick=()=>refrescarLentes();
-document.querySelectorAll('#lentesP button[data-l]').forEach(b=>b.onclick=()=>elegir(b.dataset.l));
-document.querySelectorAll('#lentesP select').forEach(se=>se.onchange=()=>{
- asig[se.dataset.a]=se.value;
- try{localStorage.setItem('camara-lucida-lentes',JSON.stringify(asig));}catch(e){}
- elegir(se.dataset.a);
-});
-
 $('bIniciar').onclick=async()=>{completa();despierta();
  await abrir(S.lenteId);if(!stream&&S.lenteId)await abrir();
  if(!stream)return;
- if(S.zoom){zoom.value=S.zoom;$('zoomV').textContent=(+zoom.value).toFixed(1)+'×';}
+ if(S.zoom){zoom.value=Math.min(+zoom.max,Math.max(+zoom.min,+S.zoom));$('zoomV').textContent=(+zoom.value).toFixed(1)+'×';}
+ if(S.c&&S.c.expo!=null&&!expo.disabled){expo.value=Math.min(+expo.max,Math.max(+expo.min,+S.c.expo));actualizarTextoExpo();}
  if(S.manual&&rangoFoco()){manual=true;foco.value=S.foco;$('focoV').textContent=Math.round(distancia()*100)+' cm';}
  aplicar();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream)despierta();});
@@ -471,7 +408,7 @@ function rejilla(){const c=$('rejilla'),d=devicePixelRatio||1;c.width=innerWidth
  const g=c.getContext('2d');g.scale(d,d);trazar(g,innerWidth,innerHeight);}
 ['div','color','grosor','opr','diag','cruz'].forEach(i=>$(i).oninput=rejilla);
 addEventListener('resize',rejilla);
-$('bAjustes').onclick=e=>($('lentesP').classList.remove('abierto'),$('bLente').classList.remove('on'),0)||e.target.classList.toggle('on',$('panel').classList.toggle('abierto'));
+$('bAjustes').onclick=e=>e.target.classList.toggle('on',$('panel').classList.toggle('abierto'));
 
 // Ver dibujo: toque = fijo, mantener = contacto, botón aparte = intermitente
 let oculto=false,inter=false,contacto=0,fase=false,tInter;
@@ -487,69 +424,11 @@ bv.onpointerup=()=>{const corto=Date.now()-contacto<300;contacto=0;
 bv.onpointercancel=()=>{contacto=0;visible();};
 bv.oncontextmenu=e=>e.preventDefault();
 
-// Enfoque al tocar y bloqueo AE/AF
-const admite=(k,m)=>(caps[k]||[]).includes(m);
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-let cambiando=false;
-function brillo(){
- const c=document.createElement('canvas');c.width=c.height=32;
- const g=c.getContext('2d');g.drawImage(video,0,0,32,32);
- const p=g.getImageData(0,0,32,32).data;let t=0;
- for(let i=0;i<p.length;i+=4)t+=.299*p[i]+.587*p[i+1]+.114*p[i+2];
- return t/1024;
-}
-const enviar=c=>track.applyConstraints({advanced:[c]});
-async function soltarAE(){
- if(!fijo)return;fijo=null;$('bAE').classList.remove('on');
- manual=false;$('focoV').textContent='Auto';
- const c={};for(const k of ['exposureMode','focusMode'])if(admite(k,'continuous'))c[k]='continuous';
- try{await enviar(c);$('aviso').textContent='Desbloqueado: autoenfoque y autoexposición activos.';}
- catch(e){$('aviso').textContent='La cámara no respondió al desbloquear. Cambia de lente para reiniciarla.';}
-}
-// Bloquea la exposición y comprueba que la imagen conserve el mismo brillo
-async function fijarExposicion(){
- if(!admite('exposureMode','manual'))return null;
- const antes=brillo(),t=track.getSettings(),et=caps.exposureTime;
- const igual=()=>Math.abs(brillo()-antes)<=Math.max(8,antes*.12);
- let c={exposureMode:'manual'},tiempo=t.exposureTime;
- try{
-  await enviar(c);await pausa(700);
-  for(let i=0;i<5;i++){
-   if(igual())return c;
-   if(!et||!tiempo)break;
-   const factor=Math.min(4,Math.max(.25,((antes+1)/(brillo()+1))**2));
-   tiempo=Math.min(et.max,Math.max(et.min,tiempo*factor));
-   c={exposureMode:'manual',exposureTime:tiempo};if(t.iso)c.iso=t.iso;
-   await enviar(c);await pausa(700);
-  }
-  if(igual())return c;
- }catch(e){}
- if(admite('exposureMode','continuous'))await enviar({exposureMode:'continuous'}).catch(()=>{});
- return null;
-}
-$('bAE').onclick=async()=>{
- if(!track||cambiando)return;
- cambiando=true;
- if(fijo)await soltarAE();
- else{
-  $('aviso').textContent='Bloqueando, no muevas el teléfono…';
-  const t=track.getSettings(),c={},ok=[];
-  if(admite('focusMode','manual')&&t.focusDistance!=null){
-   const f={focusMode:'manual',focusDistance:t.focusDistance};
-   try{await enviar(f);Object.assign(c,f);ok.push('enfoque');}catch(e){}
-  }
-  const ex=await fijarExposicion();
-  if(ex){Object.assign(c,ex);ok.push('exposición');}
-  if(ok.length){fijo=c;$('bAE').classList.add('on');
-   $('aviso').textContent='Bloqueado: '+ok.join(' y ')+(ex?'.':'. La exposición sigue automática: este lente no la bloquea sin cambiar el brillo.');
-  }else $('aviso').textContent='Este lente no permite bloquear sin alterar la imagen.';
- }
- cambiando=false;
-};
+// Enfoque al tocar
 let ini;
 escena.addEventListener('pointerdown',e=>ini=dedos.size===1?[e.clientX,e.clientY]:null);
 escena.addEventListener('pointerup',async e=>{
- if(!ini||!track||fijo||document.body.classList.contains('bloq')||Math.hypot(e.clientX-ini[0],e.clientY-ini[1])>8)return;
+ if(!ini||!track||document.body.classList.contains('bloq')||Math.hypot(e.clientX-ini[0],e.clientY-ini[1])>8)return;
  const r=video.getBoundingClientRect(),k=Math.max(r.width/video.videoWidth,r.height/video.videoHeight);
  const lim=v=>Math.min(1,Math.max(0,v));
  const p={x:lim((e.clientX-r.left-(r.width-video.videoWidth*k)/2)/(video.videoWidth*k)),y:lim((e.clientY-r.top-(r.height-video.videoHeight*k)/2)/(video.videoHeight*k))};
@@ -577,7 +456,7 @@ function bd(op,v){return new Promise(ok=>{const q=indexedDB.open('camara-lucida'
  q.onsuccess=()=>{const t=q.result.transaction('s',op==='get'?'readonly':'readwrite'),a=t.objectStore('s'),r=op==='get'?a.get('img'):a.put(v,'img');
   t.oncomplete=()=>{q.result.close();ok(r.result);};};
  q.onerror=()=>ok();});}
-const campos=['op','vista','filtro','neg','umbral','seg','div','color','grosor','opr','diag','cruz'];
+const campos=['op','expo','vista','filtro','neg','umbral','seg','div','color','grosor','opr','diag','cruz'];
 const clave=i=>$(i).type==='checkbox'?'checked':'value';
 let S={};try{S=JSON.parse(localStorage.getItem('camara-lucida'))||{};}catch(e){}
 function guardarSesion(){
