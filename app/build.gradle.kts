@@ -29,7 +29,7 @@ android {
     applicationVariants.all {
         outputs.all {
             val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            output.outputFileName = "prueba-version-2.apk"
+            output.outputFileName = "app-PaCalcar-by-Erick.apk"
         }
     }
 
