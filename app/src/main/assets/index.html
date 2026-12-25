@@ -10,7 +10,7 @@
 html,body{height:100%;overflow:hidden;background:#000;color:var(--texto);font:14px system-ui,sans-serif}
 #escena{position:fixed;inset:0;overflow:hidden;touch-action:none}
 video,#calco{position:absolute;pointer-events:none}
-video{inset:0;width:100%;height:100%;object-fit:cover}
+video{inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #lienzo{position:absolute;inset:0;pointer-events:none}
 #calco{left:50%;top:50%;max-width:100%;max-height:100%;opacity:.5;display:none;will-change:transform,opacity}
 #rejilla{position:absolute;inset:0;pointer-events:none;display:none;
@@ -129,7 +129,7 @@ const img={x:0,y:0,s:1,r:0,e:1},pan={x:0,y:0};
 
 async function abrir(id){
  if(stream)stream.getTracks().forEach(t=>t.stop());
- const base={width:{ideal:1920},height:{ideal:1080},zoom:true};
+ const base={width:{ideal:1920},height:{ideal:1440},aspectRatio:{ideal:4/3},zoom:true};
  if(id==='user')base.facingMode={exact:'user'};else if(id)base.deviceId={exact:id};else base.facingMode={ideal:'environment'};
  try{stream=await navigator.mediaDevices.getUserMedia({video:base,audio:false});}
  catch(e){$('inicio').style.display='grid';$('msg').textContent='No se pudo abrir la cámara seleccionada. Revisa el permiso de cámara de «prueba versión 2» o prueba otra lente.';return;}
@@ -325,7 +325,7 @@ function guardar(){
  lienzo.width=W*d;lienzo.height=H*d;
  const g=lienzo.getContext('2d');g.scale(d,d);
  const v=+$('vista').value;g.translate(W/2+pan.x,H/2+pan.y);g.scale(v,v);g.translate(-W/2,-H/2);
- const k=Math.max(W/video.videoWidth,H/video.videoHeight)*(caps.zoom?1:+zoom.value);
+ const k=Math.min(W/video.videoWidth,H/video.videoHeight)*(caps.zoom?1:+zoom.value);
  const vw=video.videoWidth*k,vh=video.videoHeight*k;
  g.drawImage(video,(W-vw)/2,(H-vh)/2,vw,vh);
  if(calco.style.display==='block'&&calco.naturalWidth&&calco.style.visibility!=='hidden'){
@@ -506,7 +506,7 @@ let ini;
 escena.addEventListener('pointerdown',e=>ini=dedos.size===1?[e.clientX,e.clientY]:null);
 escena.addEventListener('pointerup',async e=>{
  if(!ini||!track||document.body.classList.contains('bloq')||Math.hypot(e.clientX-ini[0],e.clientY-ini[1])>8)return;
- const r=video.getBoundingClientRect(),k=Math.max(r.width/video.videoWidth,r.height/video.videoHeight);
+ const r=video.getBoundingClientRect(),k=Math.min(r.width/video.videoWidth,r.height/video.videoHeight);
  const lim=v=>Math.min(1,Math.max(0,v));
  const p={x:lim((e.clientX-r.left-(r.width-video.videoWidth*k)/2)/(video.videoWidth*k)),y:lim((e.clientY-r.top-(r.height-video.videoHeight*k)/2)/(video.videoHeight*k))};
  const c={pointsOfInterest:[p]};
