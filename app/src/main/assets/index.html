@@ -555,7 +555,7 @@ function fmtTiempo(seg){
  return m+':'+(r<10?'0':'')+r;
 }
 function elegirMimeVideo(){
- const candidatos=['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm','video/mp4'];
+ const candidatos=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'];
  for(const m of candidatos){
   if(typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;
  }
@@ -584,6 +584,78 @@ async function enviarBlobAGaleria(blob,nombre){
  a.href=URL.createObjectURL(blob);a.download=nombre;a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 }
+
+// Corrige el bug de Chromium/WebView que guarda WebM con duración 00:00 en Galería
+async function fijarDuracionWebm(blob,duracionMs){
+ if(!blob||!duracionMs||duracionMs<=0||!(blob.type||'').includes('webm'))return blob;
+ try{
+  const buf=new Uint8Array(await blob.arrayBuffer());
+  const buscar=(arr,pat,desde,hasta)=>{
+   const fin=Math.min(arr.length-pat.length,hasta);
+   for(let i=desde;i<=fin;i++){
+    let ok=true;
+    for(let j=0;j<pat.length;j++){if(arr[i+j]!==pat[j]){ok=false;break;}}
+    if(ok)return i;
+   }
+   return -1;
+  };
+  const leerVint=(arr,pos)=>{
+   const b=arr[pos];
+   let len=1,mask=0x80;
+   while(len<=8&&!(b&mask)){len++;mask>>=1;}
+   let val=b&(mask-1);
+   let unknown=(val===mask-1);
+   for(let i=1;i<len;i++){val=val*256+arr[pos+i];if(arr[pos+i]!==0xff)unknown=false;}
+   return {len,val,unknown};
+  };
+  const escribirVint=(val,len)=>{
+   const out=new Uint8Array(len);
+   const marker=1<<(8-len);
+   let v=val;
+   for(let i=len-1;i>=0;i--){out[i]=v&0xff;v=Math.floor(v/256);}
+   out[0]|=marker;
+   return out;
+  };
+  const infoIdx=buscar(buf,[0x15,0x49,0xa9,0x66],0,4096);
+  if(infoIdx<0)return blob;
+  const infoSizePos=infoIdx+4;
+  const infoSize=leerVint(buf,infoSizePos);
+  if(infoSize.unknown)return blob;
+  const infoBodyStart=infoSizePos+infoSize.len;
+  const infoBodyEnd=infoBodyStart+infoSize.val;
+  // Si ya trae elemento Duration (0x44 0x89), sobrescribir en sitio
+  const durIdx=buscar(buf,[0x44,0x89],infoBodyStart,infoBodyEnd);
+  if(durIdx>=0){
+   const ds=leerVint(buf,durIdx+2);
+   const valPos=durIdx+2+ds.len;
+   const dv=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
+   if(ds.val===8){dv.setFloat64(valPos,duracionMs,false);return new Blob([buf],{type:blob.type});}
+   if(ds.val===4){dv.setFloat32(valPos,duracionMs,false);return new Blob([buf],{type:blob.type});}
+  }
+  // Si falta Duration, insertar 44 89 88 + float64(duracionMs) dentro de Info (11 bytes)
+  const campo=new Uint8Array(11);
+  campo[0]=0x44;campo[1]=0x89;campo[2]=0x88;
+  new DataView(campo.buffer).setFloat64(3,duracionMs,false);
+  const nuevoInfoSize=escribirVint(infoSize.val+11,infoSize.len);
+  const nuevoBuf=new Uint8Array(buf.length+11);
+  nuevoBuf.set(buf.subarray(0,infoSizePos),0);
+  nuevoBuf.set(nuevoInfoSize,infoSizePos);
+  nuevoBuf.set(buf.subarray(infoBodyStart,infoBodyEnd),infoBodyStart);
+  nuevoBuf.set(campo,infoBodyEnd);
+  nuevoBuf.set(buf.subarray(infoBodyEnd),infoBodyEnd+11);
+  // Si el Segment (18 53 80 67) tiene tamaño conocido, ajustarlo también (+11)
+  const segIdx=buscar(nuevoBuf,[0x18,0x53,0x80,0x67],0,64);
+  if(segIdx>=0){
+   const segSizePos=segIdx+4;
+   const segSize=leerVint(nuevoBuf,segSizePos);
+   if(!segSize.unknown){
+    nuevoBuf.set(escribirVint(segSize.val+11,segSize.len),segSizePos);
+   }
+  }
+  return new Blob([nuevoBuf],{type:blob.type});
+ }catch(e){return blob;}
+}
+
 async function acelerarVideo(rawBlob,velocidad){
  return new Promise(resolve=>{
   const v=document.createElement('video');
@@ -597,7 +669,7 @@ async function acelerarVideo(rawBlob,velocidad){
   };
   v.onerror=()=>limpiar(rawBlob);
   v.onloadedmetadata=()=>{
-   const dur=isFinite(v.duration)&&v.duration>0?v.duration:recDuracionSeg;
+   const dur=recDuracionSeg>0.4?recDuracionSeg:(isFinite(v.duration)&&v.duration>0?v.duration:0);
    if(!dur||dur<0.4||!v.videoWidth||typeof v.captureStream!=='function'){limpiar(rawBlob);return;}
    const cv=document.createElement('canvas');
    cv.width=v.videoWidth;cv.height=v.videoHeight;
@@ -611,14 +683,18 @@ async function acelerarVideo(rawBlob,velocidad){
    catch(e){limpiar(rawBlob);return;}
    mr.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
    let terminado=false;
+   const inicioAcel=Date.now();
    const finalizar=()=>{
     if(terminado)return;
     terminado=true;
     clearInterval(progId);
     if(mr.state!=='inactive'){
-     mr.onstop=()=>{
+     mr.onstop=async()=>{
       streamOut.getTracks().forEach(t=>t.stop());
-      limpiar(cancelarAceleracion?rawBlob:new Blob(chunks,{type:mr.mimeType||mime||'video/webm'}));
+      if(cancelarAceleracion){limpiar(rawBlob);return;}
+      const acelerado=new Blob(chunks,{type:mr.mimeType||mime||'video/webm'});
+      const durOutMs=Math.max(200,Date.now()-inicioAcel);
+      limpiar(await fijarDuracionWebm(acelerado,durOutMs));
      };
      try{mr.stop();}catch(e){limpiar(rawBlob);}
     }else{
@@ -705,18 +781,20 @@ async function detenerGrabacion(){
  bRec.classList.remove('grabando');
  const vel=+recVel.value||1.25;
  const mr=recMedia;recMedia=null;
- const rawBlob=await new Promise(resolve=>{
+ recDuracionSeg=Math.max(recDuracionSeg,(Date.now()-recInicioMs)/1000);
+ const rawBlobSinDur=await new Promise(resolve=>{
   mr.onstop=()=>{
    try{mr.stream.getTracks().forEach(t=>t.stop());}catch(e){}
    resolve(new Blob(recChunks,{type:mr.mimeType||recMime||'video/webm'}));
   };
   try{mr.stop();}catch(e){resolve(new Blob(recChunks,{type:recMime||'video/webm'}));}
  });
- if(!rawBlob||rawBlob.size<256){
+ if(!rawBlobSinDur||rawBlobSinDur.size<256){
   recEstado.style.display='none';
   $('aviso').textContent='Video demasiado corto para guardar.';
   return;
  }
+ const rawBlob=await fijarDuracionWebm(rawBlobSinDur,Math.max(200,Math.round(recDuracionSeg*1000)));
  procesandoVideo=true;
  cancelarAceleracion=false;
  recEstado.classList.add('procesando');
