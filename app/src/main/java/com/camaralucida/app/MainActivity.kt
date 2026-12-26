@@ -33,6 +33,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStream
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
@@ -177,6 +178,90 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class AndroidBridge {
+
+        private var videoOutputStream: OutputStream? = null
+        private var videoUri: Uri? = null
+
+        @JavascriptInterface
+        fun iniciarVideo(nombreArchivo: String, mimeType: String): Boolean {
+            return try {
+                val safeMime = if (mimeType.contains("mp4")) "video/mp4" else "video/webm"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, nombreArchivo)
+                        put(MediaStore.Video.Media.MIME_TYPE, safeMime)
+                        put(
+                            MediaStore.Video.Media.RELATIVE_PATH,
+                            "${Environment.DIRECTORY_MOVIES}/prueba-version-2"
+                        )
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        values
+                    ) ?: return false
+                    videoUri = uri
+                    videoOutputStream = contentResolver.openOutputStream(uri)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                        "prueba-version-2"
+                    )
+                    if (!dir.exists()) dir.mkdirs()
+                    val file = File(dir, nombreArchivo)
+                    videoUri = Uri.fromFile(file)
+                    videoOutputStream = FileOutputStream(file)
+                }
+                videoOutputStream != null
+            } catch (e: Exception) {
+                videoOutputStream = null
+                videoUri = null
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun guardarChunkVideo(base64Chunk: String) {
+            try {
+                val bytes = Base64.decode(base64Chunk, Base64.DEFAULT)
+                videoOutputStream?.write(bytes)
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun finalizarVideo() {
+            try {
+                videoOutputStream?.flush()
+                videoOutputStream?.close()
+                videoOutputStream = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    videoUri?.let { uri ->
+                        val values = ContentValues().apply {
+                            put(MediaStore.Video.Media.IS_PENDING, 0)
+                        }
+                        contentResolver.update(uri, values, null, null)
+                    }
+                }
+                videoUri = null
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Video guardado en Galería (Movies/prueba-version-2)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Error al finalizar video: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
 
         @JavascriptInterface
         fun listarCamarasNativas(): String {
